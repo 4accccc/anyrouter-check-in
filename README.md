@@ -30,7 +30,12 @@
 
 ### 2. 获取账号信息
 
-对于每个需要签到的账号，你需要获取：(可借助 [在线 Secrets 配置生成器](https://millylee.github.io/anyrouter-check-in/))
+**AnyRouter 新版（2026-11-30）**：签到位于“个人资料 → 每日签到”。请在账号配置中填写
+`email`（也接受用户名）和 `password`。脚本每次运行通过 `/api/user/login` 获取临时 Bearer Token，
+调用 `/api/user/checkin`，并查询服务端 `checked_in_today` 确认结果。旧 `session` Cookie 已不适用。
+已经签到的账号会直接跳过提交；令牌不会写入日志或缓存。账号密码仅放在 GitHub Environment Secret 中。
+
+以下 Cookie 获取方法仅适用于仍使用 session 认证的其它服务商：
 
 1. **Cookies**: 用于身份验证
 2. **API User**: 用于请求头的 new-api-user 参数（自己配置其它平台时该值需要注意匹配）
@@ -80,8 +85,8 @@
 
 **字段说明**：
 
-- `email` + `password`：推荐的浏览器登录方式，登录成功后会自动获取 cookies 与用户标识
-- `cookies`：兼容旧版的 session cookies 登录方式
+- `email` + `password`：AnyRouter 必填，`email` 也可填写用户名；其它服务商使用原有浏览器登录方式
+- `cookies`：用于其它服务商的 session cookies 登录方式，不能用于新版 AnyRouter
 - `api_user`：session cookies 登录时用于请求头的 new-api-user 参数；邮箱密码登录可省略
 - `provider` (可选)：指定使用的服务商，默认为 `anyrouter`
 - `name` (可选)：自定义账号显示名称，用于通知和日志中标识账号
@@ -92,7 +97,7 @@
 - 如果未提供 `name` 字段，会使用 `Account 1`、`Account 2` 等默认名称
 - `anyrouter` 与 `agentrouter` 配置已内置，无需填写
 
-如果使用 session cookies 登录，接下来获取 cookies 与 api_user 的值。
+其它服务商如果使用 session cookies 登录，接下来获取 cookies 与 api_user 的值。
 
 通过 F12 工具，切到 Application 面板，拿到 session 的值，最好重新登录下，该值 1 个月有效期，但有可能提前失效，失效后报 401 错误，到时请再重新获取。
 
@@ -121,36 +126,32 @@
 
 ## 执行时间
 
-- 脚本每 6 小时执行一次（1. action 无法准确触发，基本延时 1~1.5h；2. 目前观测到 anyrouter 的签到是每 24h 而不是零点就可签到）
+- 脚本每 6 小时执行一次，GitHub Actions 实际启动时间可能延迟；是否可签到以服务端今日签到状态为准
 - 你也可以随时手动触发签到
 
 ## 注意事项
 
-- 请确保每个账号的 cookies 和 API User 都是正确的
+- AnyRouter 请配置正确的用户名或邮箱及密码；其它服务商使用 Cookie 时检查 cookies 和 API User
 - 可以在 Actions 页面查看详细的运行日志
-- 支持部分账号失败，只要有账号成功签到，整个任务就不会失败
-- 报 401 错误，请重新获取 cookies，理论 1 个月失效，但有 Bug，详见 [#6](https://github.com/millylee/anyrouter-check-in/issues/6)
+- 任一账号失败都会使任务失败，避免部分签到失败被绿色状态掩盖
+- AnyRouter 使用旧 Cookie 报 401 时，请迁移到用户名或邮箱加密码的配置
 - 请求 200，但出现 Error 1040（08004）：Too many connections，官方数据库问题，目前已修复，但遇到几次了，详见 [#7](https://github.com/millylee/anyrouter-check-in/issues/7)
 
 ## 配置示例
 
-### 基础配置（向后兼容）
+### AnyRouter 基础配置
 
 假设你有两个账号需要签到，不指定 provider 时默认使用 anyrouter：
 
 ```json
 [
   {
-    "cookies": {
-      "session": "abc123session"
-    },
-    "api_user": "user123"
+    "email": "account1",
+    "password": "account1_password"
   },
   {
-    "cookies": {
-      "session": "xyz789session"
-    },
-    "api_user": "user456"
+    "email": "account2@example.com",
+    "password": "account2_password"
   }
 ]
 ```
@@ -164,10 +165,8 @@
   {
     "name": "AnyRouter 主账号",
     "provider": "anyrouter",
-    "cookies": {
-      "session": "abc123session"
-    },
-    "api_user": "user123"
+    "email": "account1",
+    "password": "account1_password"
   },
   {
     "name": "AgentRouter 备用",
